@@ -691,7 +691,7 @@ function Card({ className = '', children }) {
 }
 
 // Consumer usage (e.g., with utility classes)
-<Card className="rounded-xl shadow-lg bg-white p-6">
+<Card className={clsx('rounded-xl', 'shadow-lg', 'bg-white', 'p-6')}>
   <h2>Order Details</h2>
 </Card>
 ```
@@ -709,7 +709,7 @@ In CSS, if two classes have identical specificity (such as `.card-root` and `.cu
 
 ```jsx
 /* Even though custom-card is passed last, the background stays white! */
-<div className="card-root custom-card" />
+<div className={clsx('card-root', 'custom-card')} />
 ```
 
 If code-splitting or route changes alter the load order of stylesheets in production, components can suddenly change appearance without code changes.
@@ -1113,4 +1113,155 @@ Choosing between Offset-Based and Cursor-Based pagination is an architectural tr
 > [!TIP]
 > **Summary Rule of Thumb:** If the interface features numbered page buttons where the user might click "Page 10", use **Offset-Based Pagination**. If the interface features an infinite scroll or real-time stream where users continuously consume new data (like social media or chat), use **Cursor-Based Pagination**.
 
-
+---
+
+# Icon Rendering & SVG Architecture (Part 1)
+
+Choosing how icons and visual assets are rendered is a foundational Frontend System Design decision. At scale, an application may render hundreds of icons across navigation bars, tables, buttons, and feeds—making the rendering strategy critical for user experience and codebase health.
+
+## 1. Why Icon Rendering Matters
+
+1. **Consistency:** Ensures uniform sizing, stroke weights, alignment, and visual language across the entire Design System.
+2. **Performance:** Minimizes network HTTP requests, reduces payload sizes, leverages caching, and prevents Cumulative Layout Shift (CLS).
+3. **Maintainability:** Centralizes icon management so adding, updating, or replacing icons happens in one place rather than across dozens of components.
+4. **Flexibility:** Enables dynamic styling via CSS and component props (e.g., changing colors with `currentColor`, resizing without quality loss, hover transitions, and animations).
+
+---
+
+## 2. Overview of Icon Rendering Techniques
+
+In modern frontend architecture, there are six primary techniques for rendering icons:
+
+| Technique | How It Works |
+| :--- | :--- |
+| **Separate Images** | Each icon is a standalone raster file (`<img src="home.png" />`), triggering individual HTTP requests. |
+| **Image Sprites (CSS Sprites)** | Multiple raster icons are combined into one large image sheet and displayed by shifting CSS `background-position`. |
+| **Icon Fonts (External File)** | Icons are packaged as glyphs inside a font file (e.g., `.woff2`) loaded via `@font-face` and rendered with CSS classes. |
+| **SVG as Assets** | External `.svg` files referenced via `<img src="icon.svg" />` or CSS `background-image: url(icon.svg)`. |
+| **Inline SVG** | Raw `<svg>...</svg>` markup embedded directly inside HTML or JSX components. |
+| **SVG Sprites** | Multiple `<symbol>` definitions stored in a single `<svg>` container and referenced anywhere by `id` using `<use href="#id" />`. |
+
+*(Part 2 will cover the deep-dive trade-offs, caching behavior, and selection matrix for each technique.)*
+
+---
+
+## 3. Raster vs. Vector Graphics
+
+Understanding the underlying image format is the first step before choosing an icon rendering strategy.
+
+### Raster Graphics (Pixel-Based)
+Raster images are composed of a fixed grid of pixels (`width × height`), where every individual pixel stores color and transparency data.
+* **File Size:** Larger, because data is stored for every single pixel in the grid ($W \times H$). Higher resolutions exponentially increase file size.
+* **Scalability:** **Poor.** Scaling up or zooming in stretches existing pixels, resulting in blurriness, pixelation, and jagged edges.
+* **Common Formats:** `PNG`, `JPG` / `JPEG` (also `GIF`, `WebP`). Best suited for photographs and complex textures—not UI icons.
+
+### Vector Graphics (Math & Path-Based)
+Vector images are defined by mathematical equations, geometric primitives, and coordinate paths rather than a fixed pixel grid.
+* **File Size:** Significantly smaller for icons and illustrations, since a few lines of mathematical path instructions describe the entire shape.
+* **Scalability:** **Infinite (Resolution-Independent).** The browser recalculates the math at any zoom level or screen DPI (Retina/4K), keeping edges razor-sharp.
+* **Common Formats:** `SVG`, `PDF` (also `EPS`, `AI`).
+
+| Dimension | Raster (`PNG`, `JPG`, `JPEG`) | Vector (`SVG`, `PDF`) |
+| :--- | :--- | :--- |
+| **Composition** | Fixed grid of pixels (`width × height`) | Mathematical equations & coordinate paths |
+| **File Size (for Icons)** | Larger (scales with pixel count) | Smaller (scales with path complexity) |
+| **Scalability** | Poor — pixelates/blurs when zoomed in | Infinite — crisp at any resolution or zoom |
+| **Best Use Case** | Photographs, complex real-world imagery | UI icons, logos, illustrations, diagrams |
+
+---
+
+## 4. What is SVG?
+
+**SVG** stands for **Scalable Vector Graphics**. It is an XML-based markup language for describing 2D vector graphics. Because SVG is text-based XML, it can be inspected, styled with CSS, manipulated with JavaScript, compressed with Gzip/Brotli, and rendered crisply on any screen density.
+
+---
+
+## 5. Core SVG Element Categories
+
+SVG elements fall into three fundamental categories:
+
+### 1. Structural Elements
+Used to define, group, and reuse SVG graphics:
+* **`<svg>`:** The root container that establishes the viewport (`width`, `height`) and internal coordinate system (`viewBox`).
+* **`<g>`:** Groups multiple child elements together so shared attributes (`fill`, `stroke`, `transform`, `opacity`) apply to the entire group.
+* **`<defs>`:** ("Definitions") Holds reusable elements (gradients, symbols, clip paths) that are **not rendered directly** until referenced.
+* **`<symbol>`:** Defines a reusable graphic template with its own `viewBox` and `id`, meant to be instantiated via `<use>`.
+* **`<use>`:** References and renders an existing element (such as a `<symbol>` or `<g>`) by its `id`.
+
+### 2. Shape Elements
+The geometric primitives that draw visible graphics:
+* **`<rect>`:** Draws rectangles and squares (`x`, `y`, `width`, `height`, `rx`, `ry` for rounded corners).
+* **`<circle>`:** Draws circles (`cx`, `cy`, `r`).
+* **`<ellipse>`:** Draws ovals (`cx`, `cy`, `rx`, `ry`).
+* **`<path>`:** The most versatile element—draws arbitrary lines, curves, and complex icons using path commands (`d="M10 10 L90 90 Z"`).
+* *(Additional primitives include `<line>`, `<polyline>`, and `<polygon>`.)*
+
+### 3. Gradient Elements
+Defined inside `<defs>` and applied to shapes via `fill="url(#gradient-id)"`:
+* **`<linearGradient>`:** Transitions colors smoothly along a straight line (horizontal, vertical, or diagonal).
+* **`<radialGradient>`:** Transitions colors radiating outward from a center point in a circular or elliptical pattern.
+
+```xml
+<svg width="120" height="120" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="brandGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3b82f6" />
+      <stop offset="100%" stop-color="#8b5cf6" />
+    </linearGradient>
+  </defs>
+
+  <g stroke="#1e293b" stroke-width="2">
+    <rect x="10" y="10" width="100" height="100" rx="16" fill="url(#brandGrad)" />
+    <circle cx="60" cy="60" r="24" fill="#ffffff" />
+  </g>
+</svg>
+```
+
+---
+
+## 6. Key Distinction: `<svg>` vs. `<symbol>`
+
+A common point of confusion when working with SVG icons is the difference between `<svg>` and `<symbol>`:
+
+* **`<svg>`** is the **rendering container**. Any shapes placed directly inside `<svg>` are immediately drawn on the page. If you inline the same 20-line `<svg>` icon 50 times in a table, you duplicate all of its path markup 50 times in the DOM.
+* **`<symbol>`** is a **reusable blueprint** (typically placed inside a hidden `<svg>` sprite or `<defs>` block).
+  * A `<symbol>` is **never rendered** where it is defined.
+  * You can define **multiple `<symbol>` elements** inside a single `<svg>` container—one per icon, each with its own `id` and `viewBox`.
+  * To render the icon anywhere in your app, you do **not** rewrite the SVG paths; you simply reference its `id` using `<use href="#icon-id" />` inside a lightweight `<svg>` wrapper.
+
+### Example: Defining and Reusing `<symbol>` Icons
+
+```html
+<!-- 1. Define all icons once inside a hidden SVG sprite -->
+<svg style="display: none;" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="icon-search" viewBox="0 0 24 24">
+    <circle cx="11" cy="11" r="8" fill="none" stroke="currentColor" stroke-width="2" />
+    <path d="M21 21l-4.35-4.35" stroke="currentColor" stroke-width="2" />
+  </symbol>
+
+  <symbol id="icon-check" viewBox="0 0 24 24">
+    <path d="M20 6L9 17l-5-5" fill="none" stroke="currentColor" stroke-width="2" />
+  </symbol>
+</svg>
+
+<!-- 2. Reuse anywhere in the UI by referencing only the ID -->
+<button>
+  <svg width="20" height="20" aria-hidden="true">
+    <use href="#icon-search" />
+  </svg>
+  Search
+</button>
+
+<button>
+  <svg width="20" height="20" aria-hidden="true">
+    <use href="#icon-check" />
+  </svg>
+  Confirm
+</button>
+```
+
+> [!NOTE]
+> Using `<symbol>` + `<use href="#id" />` keeps the DOM lightweight, avoids duplicating path code, and still allows styling properties like `color` (via `currentColor`) and dimensions to be customized per instance.
+
+
+
