@@ -893,11 +893,20 @@ When applications scale from tens of items to hundreds of thousands or millions,
 
 Frontend applications surface paginated data through three primary interaction paradigms:
 
-| Pattern | User Trigger | Best Suited For | Key Trade-off |
-| :--- | :--- | :--- | :--- |
-| **Numbered Pagination** | Clicking explicit page numbers (`1, 2, 3...`) | E-commerce catalogs, admin tables, search result indexes | High navigation control, but breaks user flow |
-| **Infinite Scrolling** | Auto-triggered when user scrolls near the viewport bottom | Social media feeds, discovery platforms (Instagram, TikTok) | Seamless immersion, but footer is inaccessible |
-| **"Load More" Button** | Clicking a discrete manual CTA button | Content blogs, portfolio sites, mobile-first product lists | User retains explicit control over scroll & data fetching |
+> * **Numbered Pagination**
+>   * **User Trigger:** Clicking explicit page numbers (`1, 2, 3...`)
+>   * **Best Suited For:** E-commerce catalogs, admin tables, search result indexes
+>   * **Key Trade-off:** High navigation control, but breaks user flow
+>
+> * **Infinite Scrolling**
+>   * **User Trigger:** Auto-triggered when user scrolls near the viewport bottom
+>   * **Best Suited For:** Social media feeds, discovery platforms (Instagram, TikTok)
+>   * **Key Trade-off:** Seamless immersion, but footer is inaccessible
+>
+> * **"Load More" Button**
+>   * **User Trigger:** Clicking a discrete manual CTA button
+>   * **Best Suited For:** Content blogs, portfolio sites, mobile-first product lists
+>   * **Key Trade-off:** User retains explicit control over scroll & data fetching
 
 ---
 
@@ -1085,15 +1094,23 @@ Choosing between Offset-Based and Cursor-Based pagination is an architectural tr
 
 ![Offset vs Cursor Architecture Comparison](pagination-comparison.png)
 
-| Architectural Dimension | Offset-Based Pagination | Cursor-Based Pagination |
-| :--- | :--- | :--- |
-| **Data Nature** | Static or slow-changing datasets | Real-time, highly dynamic datasets |
-| **Performance at Scale** | Degrades linearly $\mathcal{O}(N)$ as offset grows | Constant $\mathcal{O}(1)$ / $\mathcal{O}(\log N)$ regardless of depth |
-| **Data Accuracy** | Susceptible to item duplication & skips (Data Drift) | Highly stable; immune to inserts/deletes |
-| **Page Navigation** | Direct random access to any page (`page=5`) | Sequential only; cannot skip ahead |
-| **Total Pages / Items** | Trivial to calculate and display | Expensive to compute; typically omitted |
-| **Primary UI Pattern** | Numbered pagination controls (`[1] [2] [3]...`) | Infinite scrolling / "Load More" feeds |
-| **Backend Implementation** | Simple out-of-the-box SQL `LIMIT` / `OFFSET` | Requires indexed sort keys & tokenization |
+> * **Offset-Based Pagination**
+>   * **Data Nature:** Static or slow-changing datasets
+>   * **Performance at Scale:** Degrades linearly $\mathcal{O}(N)$ as offset grows
+>   * **Data Accuracy:** Susceptible to item duplication & skips (Data Drift)
+>   * **Page Navigation:** Direct random access to any page (`page=5`)
+>   * **Total Pages / Items:** Trivial to calculate and display
+>   * **Primary UI Pattern:** Numbered pagination controls (`[1] [2] [3]...`)
+>   * **Backend Implementation:** Simple out-of-the-box SQL `LIMIT` / `OFFSET`
+>
+> * **Cursor-Based Pagination**
+>   * **Data Nature:** Real-time, highly dynamic datasets
+>   * **Performance at Scale:** Constant $\mathcal{O}(1)$ / $\mathcal{O}(\log N)$ regardless of depth
+>   * **Data Accuracy:** Highly stable; immune to inserts/deletes
+>   * **Page Navigation:** Sequential only; cannot skip ahead
+>   * **Total Pages / Items:** Expensive to compute; typically omitted
+>   * **Primary UI Pattern:** Infinite scrolling / "Load More" feeds
+>   * **Backend Implementation:** Requires indexed sort keys & tokenization
 
 ### Senior Engineer Decision Framework
 
@@ -1132,16 +1149,12 @@ Choosing how icons and visual assets are rendered is a foundational Frontend Sys
 
 In modern frontend architecture, there are six primary techniques for rendering icons:
 
-| Technique | How It Works |
-| :--- | :--- |
-| **Separate Images** | Each icon is a standalone raster file (`<img src="home.png" />`), triggering individual HTTP requests. |
-| **Image Sprites (CSS Sprites)** | Multiple raster icons are combined into one large image sheet and displayed by shifting CSS `background-position`. |
-| **Icon Fonts (External File)** | Icons are packaged as glyphs inside a font file (e.g., `.woff2`) loaded via `@font-face` and rendered with CSS classes. |
-| **SVG as Assets** | External `.svg` files referenced via `<img src="icon.svg" />` or CSS `background-image: url(icon.svg)`. |
-| **Inline SVG** | Raw `<svg>...</svg>` markup embedded directly inside HTML or JSX components. |
-| **SVG Sprites** | Multiple `<symbol>` definitions stored in a single `<svg>` container and referenced anywhere by `id` using `<use href="#id" />`. |
-
-*(Part 2 will cover the deep-dive trade-offs, caching behavior, and selection matrix for each technique.)*
+> * **Separate Images:** Each icon is a standalone raster file (`<img src="home.png" />`), triggering individual HTTP requests.
+> * **Image Sprites (CSS Sprites):** Multiple raster icons are combined into one large image sheet and displayed by shifting CSS `background-position`.
+> * **Icon Fonts (External File):** Icons are packaged as glyphs inside a font file (e.g., `.woff2`) loaded via `@font-face` and rendered with CSS classes.
+> * **SVG as Assets:** External `.svg` files referenced via `<img src="icon.svg" />` or CSS `background-image: url(icon.svg)`.
+> * **Inline SVG:** Raw `<svg>...</svg>` markup embedded directly inside HTML or JSX components.
+> * **SVG Sprites:** Multiple `<symbol>` definitions stored in a single `<svg>` container and referenced anywhere by `id` using `<use href="#id" />`.
 
 ---
 
@@ -1161,12 +1174,9 @@ Vector images are defined by mathematical equations, geometric primitives, and c
 * **Scalability:** **Infinite (Resolution-Independent).** The browser recalculates the math at any zoom level or screen DPI (Retina/4K), keeping edges razor-sharp.
 * **Common Formats:** `SVG`, `PDF` (also `EPS`, `AI`).
 
-| Dimension | Raster (`PNG`, `JPG`, `JPEG`) | Vector (`SVG`, `PDF`) |
-| :--- | :--- | :--- |
-| **Composition** | Fixed grid of pixels (`width × height`) | Mathematical equations & coordinate paths |
-| **File Size (for Icons)** | Larger (scales with pixel count) | Smaller (scales with path complexity) |
-| **Scalability** | Poor — pixelates/blurs when zoomed in | Infinite — crisp at any resolution or zoom |
-| **Best Use Case** | Photographs, complex real-world imagery | UI icons, logos, illustrations, diagrams |
+> * **Quick Comparison:**
+>   * **Raster (`PNG`, `JPG`, `JPEG`):** Fixed pixel grid (`width × height`) · Larger file size · Poor scalability (blurry on zoom) · Best for **photographs**.
+>   * **Vector (`SVG`, `PDF`):** Mathematical equations & paths · Smaller file size · Infinite scalability · Best for **UI icons & logos**.
 
 ---
 
@@ -1262,6 +1272,85 @@ A common point of confusion when working with SVG icons is the difference betwee
 
 > [!NOTE]
 > Using `<symbol>` + `<use href="#id" />` keeps the DOM lightweight, avoids duplicating path code, and still allows styling properties like `color` (via `currentColor`) and dimensions to be customized per instance.
+
+---
+
+# Icon Rendering Techniques (Part 2)
+
+## 1. Separate Image
+
+Each icon is a standalone image file (`PNG`, `WebP`, `GIF`, etc.). The browser loads one file per icon via `<img src="icon.png">` or `background-image: url('icon.png')`.
+
+![Separate Image](separate-image.png)
+
+> **Pros:**
+> * **Simple:** No build step, just use the image.
+> * **Independent caching:** Update one icon without re-downloading others.
+> * **Universal support:** Works in every browser and context (email, old CMS, etc.).
+
+> **Cons:**
+> * **Many requests:** Dozens of icons (unless you use HTTP/2 well or bundle).
+> * **No scaling without multiple assets:** One file per resolution (`1x`, `2x`, `3x`) or blurry scaling.
+> * **No CSS color control:** To change color you need a new asset or CSS filters (hacky).
+> * **Layout shift:** If dimensions aren't reserved, content jumps when images load.
+
+> **Best for:**
+> * Very small icon sets with few states.
+> * Environments where you can't use fonts or SVG (e.g., some email clients).
+> * When you need a single, static asset per icon and minimal tooling.
+
+---
+
+## 2. Image Sprite
+
+To cut down on requests while still using raster images, we pack many icons into a single file and show only one region at a time using `background-position`.
+
+![Image Sprite](image-sprite.png)
+
+* **How it works:** Tools, custom scripts, or build plugins generate the combined image and a manifest (positions/sizes).
+
+> **Pros:**
+> * **Fewer requests:** One (or two) image requests for many icons.
+> * **Mature tooling:** Many generators and pipelines.
+> * **Good cache efficiency (when stable):** One URL, so one request and one cached resource after the first load.
+
+> **Cons:**
+> * **No color control:** Still raster; can't change color with CSS.
+> * **Wasted pixels:** Padding and alignment in the grid add to file size.
+> * **Hard to maintain:** Adding/removing icons means regenerating the sprite and updating positions.
+
+> **Best for:**
+> * Large, stable icon sets where request count matters more than color/size flexibility.
+> * Legacy codebases or CDNs where you can't change to fonts or SVG.
+> * Complex or photorealistic "icons".
+
+---
+
+## 3. Icon Fonts
+
+Treat icons as glyphs in a custom font—so the browser loads one (or a few) font files and we use them like text.
+
+![Icon Fonts](icon-fonts.png)
+
+* **How it works:**
+  * **Use them like text:** Either a Unicode character or a CSS class that sets `content` on that element.
+  * **Libraries:** Font Awesome, Material Icons (font variant), and custom icon fonts (`icomoon.io`) work this way.
+
+> **Pros:**
+> * **One (or few) requests:** Entire set in a font file; good compression.
+> * **CSS control:** `color`, `font-size`, `text-shadow`, etc.—same as text.
+> * **Scales with `font-size`:** No `2x`/`3x` assets; vector-like scaling (from font's vector outlines).
+> * **Familiar workflow:** Designers often export icon fonts; many UI kits ship this way (`icomoon.io`).
+
+> **Cons:**
+> * **Single color:** No multi-color icons in one glyph.
+> * **Flash of wrong font (FOIT/FOUT):** If the font loads late, icons can be invisible or show fallback glyphs.
+> * **Maintenance:** Adding icons means regenerating the font and updating mapping (`class` ↔ `codepoint`).
+
+> **Best for:**
+> * Apps that already use an icon font and need color/size control.
+> * Design systems that ship a font and want minimal integration (`class` + `font-family`).
+
 
 
 
