@@ -1,0 +1,7 @@
+{
+  "installCommand": "npm --prefix frontend-system-design-site install",
+  "buildCommand": "npm --prefix frontend-system-design-site run build",
+  "outputDirectory": "frontend-system-design-site/dist",
+  "cleanUrls": true,
+  "trailingSlash": false
+}
