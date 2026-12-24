@@ -1,0 +1,70 @@
+---
+const { kind, caption } = Astro.props;
+const blue = '#2456d6';
+---
+<figure class="sketch">
+  {kind === 'radio' && (
+    <svg viewBox="0 0 800 220" role="img" aria-label="RADIO framework sketch">
+      <g fill="none" stroke={blue} stroke-width="3" stroke-linecap="round">
+        <path d="M70 110 q60 -8 120 0 t120 0 t120 0 t120 0 t120 0" stroke-dasharray="2 10"/>
+        {[110,250,390,530,670].map((x) => <circle cx={x} cy="105" r="52" fill="var(--paper)"/>)}
+      </g>
+      <g font-family="Archivo,sans-serif" font-weight="900" font-size="44" fill="#191924" text-anchor="middle">
+        <text x="110" y="122">R</text><text x="250" y="122">A</text><text x="390" y="122">D</text><text x="530" y="122">I</text><text x="670" y="122">O</text>
+      </g>
+      <g font-family="Caveat,cursive" font-size="26" fill={blue} text-anchor="middle" font-weight="700">
+        <text x="110" y="195">requirements</text><text x="250" y="195">architecture</text><text x="390" y="195">data</text><text x="530" y="195">interface</text><text x="670" y="195">optimizations</text>
+      </g>
+    </svg>
+  )}
+  {kind === 'flow' && (
+    <svg viewBox="0 0 800 240" role="img" aria-label="Client server flow sketch">
+      <g fill="none" stroke={blue} stroke-width="3" stroke-linecap="round">
+        <rect x="60" y="60" width="200" height="120" rx="10" fill="var(--paper)"/>
+        <path d="M60 92 h200"/>
+        <circle cx="88" cy="76" r="6"/><circle cx="112" cy="76" r="6"/>
+        <rect x="540" y="60" width="200" height="120" rx="10" fill="var(--paper)"/>
+        <path d="M540 100 h200 M540 140 h200"/>
+        <path d="M285 95 q110 -25 225 0" marker-end="url(#arr)"/>
+        <path d="M510 150 q-110 25 -225 0" marker-end="url(#arr)"/>
+        <defs><marker id="arr" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0 0 L8 3 L0 6" fill="none" stroke={blue} stroke-width="2"/></marker></defs>
+      </g>
+      <g font-family="Archivo,sans-serif" font-weight="800" font-size="26" fill="#191924" text-anchor="middle">
+        <text x="160" y="145">CLIENT</text><text x="640" y="130">SERVER</text>
+      </g>
+      <g font-family="Caveat,cursive" font-size="27" fill={blue} text-anchor="middle" font-weight="700">
+        <text x="400" y="62">request →</text><text x="400" y="205">← response</text>
+      </g>
+    </svg>
+  )}
+  {kind === 'entities' && (
+    <svg viewBox="0 0 800 240" role="img" aria-label="Normalized entities sketch">
+      <g fill="none" stroke={blue} stroke-width="3" stroke-linecap="round">
+        <rect x="50" y="55" width="200" height="130" rx="10" fill="var(--paper)"/>
+        <rect x="300" y="55" width="200" height="130" rx="10" fill="var(--paper)"/>
+        <rect x="550" y="55" width="200" height="130" rx="10" fill="var(--paper)"/>
+        <path d="M250 100 q25 -12 50 0 M500 140 q25 12 50 0" marker-end="url(#arr2)"/>
+        <defs><marker id="arr2" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0 0 L8 3 L0 6" fill="none" stroke={blue} stroke-width="2"/></marker></defs>
+        <circle cx="150" cy="125" r="26"/><path d="M118 168 q32 -26 64 0"/>
+      </g>
+      <g font-family="Archivo,sans-serif" font-weight="800" font-size="24" fill="#191924" text-anchor="middle">
+        <text x="150" y="90">USERS</text><text x="400" y="90">POSTS</text><text x="650" y="90">COMMENTS</text>
+      </g>
+      <g font-family="Caveat,cursive" font-size="26" fill={blue} text-anchor="middle" font-weight="700">
+        <text x="400" y="140">authorId</text><text x="650" y="140">postId + authorId</text><text x="400" y="220">stored once, referenced by ID</text>
+      </g>
+    </svg>
+  )}
+  {kind === 'icons' && (
+    <svg viewBox="0 0 800 240" role="img" aria-label="Raster vs vector sketch">
+      <g fill="none" stroke={blue} stroke-width="3" stroke-linecap="round">
+        {[0,1,2,3].map((r) => [0,1,2,3].map((c) => <rect x={90 + c*38} y={45 + r*38} width="34" height="34" fill={(r+c)%2 ? '#dbe6ff' : 'var(--paper)'}/>))}
+        <path d="M560 180 L640 55 L720 180 M592 138 h96" stroke-width="5"/>
+      </g>
+      <g font-family="Caveat,cursive" font-size="30" fill={blue} text-anchor="middle" font-weight="700">
+        <text x="165" y="228">raster = pixels</text><text x="640" y="228">vector = math</text>
+      </g>
+    </svg>
+  )}
+  {caption && <figcaption>{caption}</figcaption>}
+</figure>

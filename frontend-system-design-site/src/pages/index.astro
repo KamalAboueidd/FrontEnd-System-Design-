@@ -1,0 +1,53 @@
+---
+import Base from '../layouts/Base.astro';
+import { getCollection } from 'astro:content';
+import { lessonSlug } from '../utils/lessons';
+
+const lessons = (await getCollection('lessons')).sort((a, b) => a.data.number - b.data.number);
+const groups = [...new Set(lessons.map((l) => l.data.group))];
+const firstLesson = lessons[0];
+---
+<Base title="Frontend System Design — Study Notes by Kamal Abou Eid" description="20 frontend system design lessons explained in simple English: RADIO framework, components, pagination, icons, normalization, real-time updates, and caching.">
+  <section class="hero">
+    <div class="wrap hero-split">
+      <div class="hero-copy">
+        <div class="kicker">my study notebook ✏️</div>
+        <h1>Frontend <span class="hl">System Design</span></h1>
+        <p class="lead">
+          Twenty lessons, explained in simple English. How to think before you code:
+          requirements, architecture, data, APIs, components, pagination, icons,
+          normalization, real-time updates, and caching — with sketches, examples, and code.
+        </p>
+        <div class="hero-actions">
+          <a class="btn" href={`/lessons/${lessonSlug(firstLesson)}`}>Start lesson 1</a>
+          <a class="btn alt" href="#lessons">All lessons</a>
+        </div>
+      </div>
+
+      <div class="hero-visual">
+        <img class="hero-character" src="/images/hero-character.webp" alt="Hand-drawn blue ink illustration of Frontend System Design concepts: UI, API, Data, Cache, Real-time, and Pagination" width="2000" height="2000" />
+      </div>
+    </div>
+  </section>
+
+  <section class="lessons" id="lessons">
+    <div class="wrap">
+      <div class="kicker">pick a lesson, take your time</div>
+      <h2>All <span class="hl">20 lessons</span></h2>
+      {groups.map((group) => (
+        <>
+          <div class="group-title">{group}</div>
+          <div class="grid">
+            {lessons.filter((l) => l.data.group === group).map((lesson) => (
+              <a class="card" href={`/lessons/${lessonSlug(lesson)}`}>
+                <div class="num">lesson {lesson.data.number}</div>
+                <h3>{lesson.data.title}</h3>
+                <p>{lesson.data.description}</p>
+              </a>
+            ))}
+          </div>
+        </>
+      ))}
+    </div>
+  </section>
+</Base>

@@ -1485,17 +1485,21 @@ You put all `<symbol>` icons in a separate file (e.g., `icons.svg`), and referen
 
 ---
 
-# State & Data Normalization
+# #15 — State & Data Normalization
 
-## 1. What is Normalization?
+## 1. Core Idea
 
-**Normalization** means storing each piece of data (**Entity**) in **one single place** by its `id` (like a mini database inside your frontend state), instead of repeating the same object in multiple places.
+Most applications we build are **Relational**: data consists of **Entities** connected by relationships—for example, a Facebook News Feed with `User`, `Post`, and `Comment` (each Post has an Author and Comments, and each Comment has an Author).
+
+The problem is that the Backend usually returns data in a **Nested Structure**, so the same Entity (such as the Author) is repeated in many places.
+
+**Normalization** means transforming Nested Data on the Client into a **Flat** structure split into separate Entities (like database tables): each Entity is stored **once** in one single place, and everything else points to it by its **`ID`** instead of duplicating its content. The API stays as-is; Normalization is simply a **Transformer** at the Client boundary before storing data in State.
 
 > **Core Rule:** Store the full object **once** in an entities map (`byId`), and everywhere else only store its **`id`** as a reference.
 
 ---
 
-## 2. The Problem: Nested / Duplicated State
+## 2. Problems with Nested / Duplicated State
 
 Imagine a social app where **Sara** wrote 2 posts in the feed and also appears in the profile sidebar. Without normalization, her data is copied in 3 different places:
 
@@ -1524,7 +1528,6 @@ const state = {
 };
 ```
 
-### Why is this a problem?
 If Sara changes her name to `"Sara Ali"`, you have to **loop** through every post and also update `profileSidebar`:
 
 ```javascript
@@ -1542,82 +1545,255 @@ function updateUserName(state, userId, newName) {
 }
 ```
 
-> **Problems with Duplicated Data:**
-> * **Slow updates ($\mathcal{O}(N)$):** You have to loop through lists to find and update every copy.
-> * **Out-of-sync bugs:** If you forget to update one place, the UI shows the new name in the sidebar and the old name in the feed!
-> * **Wasted memory:** The exact same user object is stored many times.
+> **4 Main Problems with Nested Structure:**
+> * **1. Duplicate Source of Truth:** The same information is repeated. If a User changes their name, you must update every place; if you miss one, both old and new data appear for the same person. *(Same in E-commerce: a Product appears in Home, Checkout, and Favorites—if its price changes, all places must be updated.)*
+> * **2. Deep Immutable Updates:** Updating a single Comment forces you to traverse the entire Feed and preserve every property along the way.
+> * **3. Unnecessary Re-renders:** Every update returns a new object reference, causing all Posts to re-render—even `memo` won't help.
+> * **4. Consistency Across Screens:** One screen shows stale data while another shows fresh data for the same User.
 
 ---
 
-## 3. The Solution: Normalized State (Entities by ID)
+## 3. Conditions for Normalization
 
-With **Normalization**, we separate **Entities** (`users`, `posts`) into flat lookup objects keyed by `id` (`byId`), and keep arrays of IDs (`allIds`) for ordering.
+1. **Stable ID:** Every Entity must have an ID that never changes.
+2. **Clear Relations:** Relationships between Entities are defined clearly through IDs.
+3. **Order:** Preserve the order of items as returned by the Backend.
+
+---
+
+## 4. The Solution: Normalized State (`byId` + `allIds`)
+
+With **Normalization**, each Entity type (`users`, `posts`, `comments`) is stored using **`byId`** + **`allIds`**:
 
 ![After: Normalized State (Entities by ID)](normalization-after.jpg)
 
 ```javascript
-// ✅ Normalized State: Each entity is stored ONCE in `byId`
-const state = {
-  entities: {
-    users: {
-      byId: {
-        u1: { id: "u1", name: "Sara", avatar: "pic1.jpg" }
-      },
-      allIds: ["u1"]
+//  Normalized State: Each entity is stored ONCE in `byId`
+const entities = {
+  users: {
+    byId: {
+      user1: { username: "user1", name: "Abdullah Ahmed" }
     },
-    posts: {
-      byId: {
-        p1: { id: "p1", text: "Hello world!", authorId: "u1" },
-        p2: { id: "p2", text: "Learning System Design", authorId: "u1" }
-      },
-      allIds: ["p1", "p2"]
-    }
+    allIds: ["user1"]
   },
-  profileSidebar: {
-    currentUserId: "u1"
+  posts: {
+    byId: {
+      post1: { id: "post1", authorUsername: "user1", content: "..." }
+    },
+    allIds: ["post1"]
+  },
+  comments: {
+    byId: {
+      comment1: { id: "comment1", authorUsername: "user1", postId: "post1", content: "..." }
+    },
+    allIds: ["comment1"]
   }
 };
 ```
 
-### Updating Data in One Place ($\mathcal{O}(1)$)
-Now, if Sara changes her name, you update **only one object**—and every post and the sidebar show the new name automatically!
-
-```javascript
-// ✅ Instant update: No loops! Update once in `users.byId`
-function updateUserName(state, userId, newName) {
-  state.entities.users.byId[userId].name = newName;
-}
-```
-
-### Reading Data (Combining Entities for the UI)
-When a component needs to render a post with its author, it simply looks up the user by `authorId`:
-
-```javascript
-// ✅ Simple lookup by ID (O(1))
-const post = state.entities.posts.byId["p1"];
-const author = state.entities.users.byId[post.authorId];
-
-console.log(`${author.name}: ${post.text}`);
-// Output: "Sara: Hello world!"
-```
+> * **`byId`:** An Object keyed by ID for direct $\mathcal{O}(1)$ access to any Entity.
+> * **`allIds`:** An Array of IDs only, used for Order, Search, and Sort.
+> * **Parent References:** The parent stores IDs only, and at render time you look up the details from its table by ID.
 
 ---
 
-## 4. Pros, Cons & When to Use Normalization
+## 5. Practical Examples
 
-> **Pros:**
-> * **Single source of truth:** No stale or mismatched data across different parts of the UI.
-> * **Fast updates & lookups ($\mathcal{O}(1)$):** Direct access by `id` without looping through nested arrays.
-> * **Smaller memory footprint:** No duplicate copies of the same objects.
+### A. Rename (Updating in One Place)
+* **Nested:** You must loop through every Post and Comment and update every place where the Author appears.
+* **Normalized:** Update one place (`users.byId[userId].name = newName`), and the change reflects everywhere automatically.
+
+```javascript
+// ✅ Instant update: No loops! Update once in `users.byId`
+function updateUserName(entities, userId, newName) {
+  entities.users.byId[userId].name = newName;
+}
+```
+
+### B. Load More Comments (Merging & Upsert)
+In Normalized state, **Merging** means running Normalization on the incoming data and adding the new IDs while keeping `allIds` **Unique** (no duplicates):
+* The transformer performs an **Upsert** for each Entity (if the ID was already seen, don't add it again to `allIds`).
+* If legacy Components still expect a Nested shape, you can either add a **Denormalize** layer before passing data to them, or update Components to accept an `ID` and read the Entity from the Store.
+
+---
+
+## 6. Cons & When to Use / Skip
 
 > **Cons:**
-> * **More setup code:** You need to transform nested API responses into flat `byId` / `allIds` objects (or use tools like `normalizr` or Redux Toolkit `createEntityAdapter`).
-> * **Extra step when reading:** Components must combine IDs back together (using selectors) to display nested UI.
+> * **More Code:** You need helpers for Normalization, Denormalization, and Merging, and `allIds` must stay **in sync** with `byId`.
+> * **Selectors / Different Thinking:** UI is often built with a Nested mindset, so you must either change Components or add a Denormalize layer.
+> * **Mental Overhead:** The whole team must understand Entities and Merging rules.
+> * **Unnecessary Overhead:** Not worth it if the data tree is small or Static.
 
-> **Best for:**
-> * Apps where the **same data appears in multiple views** (e.g., feeds, comments, notifications, chat, sidebars).
-> * Complex client-side state (Redux, Zustand, or normalized caches like Apollo/Relay) with frequent updates.
-> * **Skip it when:** Your app is simple, read-only, or data is only shown in one place (tools like React Query / TanStack Query can handle basic server caching without manual normalization).
+> **When to Use vs. Skip:**
+> * **Use it when:** An Entity repeats in many places with frequent Updates, or you have Pagination / Partial Updates where the Client handles Merging.
+> * **Skip it when:** The UI is mostly Read-Only, or the Server is the Source of Truth and every update returns the full data from scratch.
+
+---
+
+# #16 — Real-time Updates Part 1: Introduction
+
+## 1. Core Idea
+
+**Real-time Updates** do not always mean instant updates with zero delay, and there is no single fixed technique for every application. Before choosing a Technique, you must understand the **Use Case**, **Requirements**, and **Constraints**.
+
+---
+
+## 2. Why It Matters
+
+Real-time updates are used in **Chat Apps**, **Notification Systems**, **Live Dashboards**, and **Stock Prices**—and have become even more important with **AI Chatbots** and **AI Agents**. They are also a frequent Interview topic (*"Design a Chat App / Stock Application / Live Dashboard"*).
+
+> [!NOTE]
+> An Interviewer does not want you to jump straight to a ready-made tool like WebSockets; they want to see if you understand the **Problem**, ask about **Requirements** and **Constraints**, and connect them to the right **Technique**.
+
+---
+
+## 3. Questions Before Choosing a Technique
+
+1. **What does "Real-time" mean here?** Is it Strict where a 1-second delay is critical, or is a 1–2 second delay acceptable, or are updates needed at fixed intervals?
+2. **Direction of Updates:** Do both Client and Server send updates, or only the Server?
+3. **Update Frequency:** Does data change every second, at fixed intervals, irregularly, or every few minutes/hours?
+4. **Infrastructure & Backend:** Do you have control to introduce a new Protocol, or is the Backend fixed and treated as a Black Box API?
+5. **Scale & Load:** How many Users, what Concurrency level, and how much Load can the Server handle?
+
+---
+
+## 4. No One-Size-Fits-All Solution
+
+* **LinkedIn Messages** uses **Server-Sent Events (SSE)** even though WebSockets are more flexible.
+* **Stack Overflow** uses **Sockets** for Feed Updates even though updates come only from the Server.
+
+There is no **One Solution Fits All**—the wrong solution might still work, but at a higher cost.
+
+---
+
+## 5. Real-time Spectrum & Staleness Window
+
+![Real-time Spectrum & Staleness Window](realtime-spectrum.jpg)
+
+Real-time is a **Spectrum**: **Hard Real-time** → **Soft Real-time** → **Near Real-time** → **Eventual**. Most web apps are **Near Real-time**, where a small delay is acceptable. The right question is: *"How real-time does it need to be, and what delay is acceptable?"*
+
+The **Staleness Window** is the maximum acceptable delay before the user notices a problem:
+* **Under 30 seconds:** Short Polling enters the options.
+* **Under 500ms:** SSE, Long Polling, and WebSockets enter the options.
+
+*(The goal is not memorizing a mapping—it is understanding that each Technique has a different real-time level and cost.)*
+
+---
+
+## 6. The Core Problem with HTTP
+
+![HTTP Limitation & Real-time Workarounds](realtime-workarounds.jpg)
+
+In standard HTTP, the **Client** starts the Request, the **Server** responds, and the Connection closes. The **Server cannot initiate communication** and push data on its own. All Real-time Techniques are **Workarounds** around this limitation:
+
+> * **1. Client Pull:** The Client asks the Server *"Any updates?"* — **Short Polling** and **Long Polling**.
+> * **2. Server Push:** An open connection where the Server sends data — **Server-Sent Events (SSE)**.
+> * **3. Full Duplex:** An open Bidirectional connection — **WebSockets**.
+
+> **Polling Trade-off:** You must accept some Delay, and trying to reduce that Delay by asking too often creates heavy **Load** on the Server.
+
+---
+
+## 7. Summary
+
+Do not start by picking a popular tool. Understand the required **Real-time level**, **Staleness Window**, **Direction**, **Frequency**, **Infrastructure**, and **Scale**—and then choose.
+
+---
+
+# #17 — Real-time Updates Part 2: Client Polling
+
+## 1. Core Idea
+
+**Client Polling** is the oldest and simplest solution: the **Client** asks the **Server** periodically *"Do you have new updates?"*. It includes **Short Polling** and **Long Polling**.
+
+---
+
+## 2. Short Polling
+
+The Client sends a Request on a fixed **Interval** (e.g., every 5 seconds). If there is no new data, the Server returns an empty response; if there is, it returns the data.
+
+* **Latency** is tied to the Interval: a 5-second interval means up to 5 seconds of delay + Processing + Round Trip.
+* **Trade-off:** Smaller Interval = lower Latency, but higher Server Load.
+
+### Problems with Simple `setInterval` Implementation
+1. **Race Condition:** Responses may arrive in a different order than they were sent.
+   * *Solution:* Use `setTimeout` with Recursion (do not send the next request until the previous one finishes) or cancel the old request.
+2. **Polling on Hidden Tab:** The browser tab is not visible, yet requests keep firing.
+   * *Solution:* Track Page Visibility and pause Polling when the tab is hidden.
+3. **No Backoff on Errors:** Repeatedly hammering a failing server.
+   * *Solution:* **Exponential Backoff** (`1s, 2s, 4s, 8s, 16s`) with a max retry limit and slight **Randomness (Jitter)** so all Clients don't retry at the exact same moment.
+4. **Re-rendering Identical Data:** Receiving and re-rendering unchanged payloads.
+   * *Solution:* Send `lastSeen` / Timestamp / Cursor / `ETag` so the Server returns only new data.
+
+> **Biggest Problem:** **Waste** — many requests return empty responses and create unnecessary Server Load.
+
+---
+
+## 3. Long Polling
+
+![Short Polling vs. Long Polling](polling-comparison.jpg)
+
+The Client sends a Request; if there is no data, the Server **holds** the connection open for a period (e.g., 30 seconds).
+* If new data arrives during that window, the Server responds **immediately**.
+* If the timeout expires with no data, the Server responds that there is no data, and the Client **immediately** sends a new Request.
+
+> **Key Characteristics:**
+> * **Lower Latency:** Tied only to Processing + Round Trip (no waiting for an Interval).
+> * **Fewer Wasted Requests:** Far less empty traffic than Short Polling.
+> * **Still HTTP:** No new Protocol required, and WebSockets can fall back to Long Polling if a connection fails.
+
+### Problems with Long Polling
+1. **Resources & State:** The Server must maintain State for every open connection.
+2. **Load Balancer & Horizontal Scaling:** State stored on a specific Server makes scaling harder (e.g., an Upload reaches 55% on Server A, and the next request lands on Server B).
+3. **Concurrent Requests:** Limits in HTTP/1 on the number of concurrent connections.
+
+---
+
+## 4. Stateful vs. Stateless & Scaling Solutions
+
+![Long Polling: Stateful Scaling & Solutions](polling-scaling.jpg)
+
+* **Stateful vs. Stateless:**
+  * **Stateful:** The Server keeps information about the Client/operation.
+  * **Stateless:** Any Server can handle any incoming Request.
+* **Vertical vs. Horizontal Scaling:**
+  * **Vertical Scaling:** Upgrading the same machine (higher cost and Single Point of Failure).
+  * **Horizontal Scaling:** Adding more machines.
+
+### Solutions to the State Problem
+1. **Load Balancer remembers each Client (Sticky Sessions):**
+   * *Pros/Cons:* Simple, but causes uneven load, loses State if the Server crashes, and introduces potential security risks.
+2. **Shared Storage (like Redis):**
+   * *Pros/Cons:* Servers stay **Stateless** and any Server can continue from the latest State, but requires harder implementation and an extra infrastructure component.
+
+---
+
+## 5. Short Polling vs. Long Polling Comparison
+
+> * **Short Polling:**
+>   * **Latency:** Tied to Interval + Processing + Round Trip
+>   * **Wasted Requests:** High
+>   * **Server Cost:** One request per Interval
+>   * **Scaling:** Simpler, **Stateless**
+>   * **Protocol:** HTTP
+>
+> * **Long Polling:**
+>   * **Latency:** Processing + Round Trip only
+>   * **Wasted Requests:** Much lower
+>   * **Server Cost:** One open connection per Client
+>   * **Scaling:** Harder, **Stateful**
+>   * **Protocol:** HTTP
+
+---
+
+## 6. When to Use Each & Summary
+
+> * **Use Short Polling when:** Updates are infrequent, a small delay is acceptable, and you want a simple solution. *(It is not an outdated throwaway technique—it fits many cases and works well as a Fallback.)*
+> * **Use Long Polling when:** You need lower Latency without introducing a new Protocol, and you can handle Server-side State complexity.
+
+**Summary:** Short Polling is simple and Stateless but wastes Requests. Long Polling has lower Latency and Waste, but is Stateful and harder to Scale. The decision is not Frontend-only—you must understand its impact on the Backend.
+
 
 
 

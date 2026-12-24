@@ -1,0 +1,87 @@
+---
+import Base from '../../layouts/Base.astro';
+import Sketch from '../../components/Sketch.astro';
+import { getCollection, render } from 'astro:content';
+import { lessonSlug } from '../../utils/lessons';
+
+export async function getStaticPaths() {
+  const lessons = await getCollection('lessons');
+  return lessons.map((lesson) => ({ params: { slug: lessonSlug(lesson) }, props: { lesson } }));
+}
+
+const { lesson } = Astro.props;
+const { Content } = await render(lesson);
+const all = (await getCollection('lessons')).sort((a, b) => a.data.number - b.data.number);
+const groups = [...new Set(all.map((l) => l.data.group))];
+const prev = all.find((l) => l.data.number === lesson.data.number - 1);
+const next = all.find((l) => l.data.number === lesson.data.number + 1);
+
+const sketchFor = (n: number) => {
+  if (n >= 4 && n <= 8) return { kind: 'radio', caption: 'the RADIO framework — five steps, in order' };
+  if (n === 15 || n === 6) return { kind: 'entities', caption: 'each entity stored once, referenced by ID' };
+  if (n >= 12 && n <= 14) return { kind: 'icons', caption: 'raster is pixels, vector is math' };
+  if (n >= 16 && n <= 19) return null;
+  return { kind: 'flow', caption: 'the client asks, the server answers' };
+};
+const sketch = sketchFor(lesson.data.number);
+const imgFor = (n: number) => {
+  if (n >= 16 && n <= 19) return '/images/realtime-sketch.webp';
+  if (n >= 12 && n <= 14) return '/images/icons-sketch.webp';
+  if (n >= 4 && n <= 8) return '/images/radio-sketch.webp';
+  return null;
+};
+const img = imgFor(lesson.data.number);
+---
+<Base title={`${lesson.data.title} — Frontend System Design`} description={lesson.data.description}>
+  <div class="wrap">
+    <button type="button" class="mobile-menu-btn" id="open-lessons-menu" aria-label="Open all lessons menu">
+      <span aria-hidden="true">☰</span> All lessons ({all.length})
+    </button>
+    <div class="side-backdrop" id="lessons-backdrop"></div>
+    <div class="lesson-layout">
+      <aside class="side" id="lessons-sidebar">
+        <div class="side-head">
+          <div class="hand" style="font-size:26px;font-weight:700">all lessons</div>
+          <button type="button" class="side-close" id="close-lessons-menu" aria-label="Close lessons menu">✕</button>
+        </div>
+        {groups.map((group) => (
+          <>
+            <div class="g">{group}</div>
+            {all.filter((l) => l.data.group === group).map((l) => (
+              <a href={`/lessons/${lessonSlug(l)}`} class={l.id === lesson.id ? 'active' : ''}>
+                <b>{l.data.number}.</b> {l.data.title}
+              </a>
+            ))}
+          </>
+        ))}
+      </aside>
+
+      <article class="lesson">
+        <div class="kicker">lesson {lesson.data.number} · {lesson.data.group}</div>
+        <h1>{lesson.data.title}</h1>
+        <p class="desc">{lesson.data.description}</p>
+        {img && <img class="hero-img" src={img} alt={`Sketch for ${lesson.data.title}`} width="2288" height="1088" loading="lazy" />}
+        {sketch && <Sketch kind={sketch.kind} caption={sketch.caption} />}
+        <div class="prose"><Content /></div>
+        <div class="pager">
+          {prev ? <a href={`/lessons/${lessonSlug(prev)}`}><small>← previous</small>{prev.data.number}. {prev.data.title}</a> : <span></span>}
+          {next && <a class="next" href={`/lessons/${lessonSlug(next)}`}><small>next →</small>{next.data.number}. {next.data.title}</a>}
+        </div>
+      </article>
+    </div>
+  </div>
+  <script>
+    const openBtn = document.getElementById('open-lessons-menu');
+    const closeBtn = document.getElementById('close-lessons-menu');
+    const sidebar = document.getElementById('lessons-sidebar');
+    const backdrop = document.getElementById('lessons-backdrop');
+    const setOpen = (open: boolean) => {
+      sidebar?.classList.toggle('open', open);
+      backdrop?.classList.toggle('open', open);
+      document.body.style.overflow = open ? 'hidden' : '';
+    };
+    openBtn?.addEventListener('click', () => setOpen(true));
+    closeBtn?.addEventListener('click', () => setOpen(false));
+    backdrop?.addEventListener('click', () => setOpen(false));
+  </script>
+</Base>
