@@ -13,7 +13,7 @@ Welcome to the **Frontend System Design & Architecture** reference repository! T
 
 ---
 
-# The RADIO Framework
+# The RADIO Framework .
 
 ![Radio](RADIO.png)
 
